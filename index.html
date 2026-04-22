@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Urban Watch Mobile</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;800&family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --primary: #0ea5e9;
+            --danger: #ef4444;
+            --success: #10b981;
+            --slate-900: #0f172a;
+            --slate-100: #f1f5f9;
+            --white: #ffffff;
+        }
+
+        * { 
+            box-sizing: border-box; 
+            margin: 0; 
+            padding: 0; 
+            -webkit-tap-highlight-color: transparent; 
+        }
+        
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #000; 
+            height: 100vh; 
+            width: 100vw;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* App Header */
+        header {
+            background: var(--white);
+            padding: 15px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 2000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            border-bottom: 1px solid #eee;
+        }
+
+        .logo { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--slate-900); }
+        .logo i { color: var(--primary); font-size: 24px; }
+        .logo h1 { font-family: 'Manrope'; font-size: 18px; font-weight: 800; }
+
+        .search-trigger {
+            width: 40px; height: 40px; border-radius: 50%;
+            background: var(--slate-100); display: flex;
+            align-items: center; justify-content: center;
+        }
+
+        /* Map UI */
+        #map {
+            flex: 1;
+            width: 100%;
+            z-index: 1;
+        }
+
+        /* Top Notification Bubble */
+        .alert-bubble {
+            position: absolute;
+            top: 85px;
+            left: 20px;
+            right: 20px;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(8px);
+            color: white;
+            padding: 12px 16px;
+            border-radius: 16px;
+            font-size: 13px;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        /* Map Buttons */
+        .fab-container {
+            position: absolute;
+            right: 20px;
+            top: 160px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            z-index: 1000;
+        }
+
+        .fab {
+            width: 50px; height: 50px;
+            background: var(--white);
+            border-radius: 16px;
+            display: flex;
+            align-items: center; justify-content: center;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            border: none; color: var(--slate-900);
+            font-size: 20px;
+        }
+
+        /* Bottom Sheet */
+        .bottom-sheet {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: var(--white);
+            border-radius: 30px 30px 0 0;
+            z-index: 3000;
+            padding: 12px 20px 40px;
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.15);
+            transform: translateY(0);
+            transition: transform 0.4s cubic-bezier(0.17, 0.84, 0.44, 1);
+        }
+
+        .sheet-handle {
+            width: 50px; height: 6px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            margin: 0 auto 20px;
+        }
+
+        .district-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border-radius: 50px;
+            font-size: 12px;
+            font-weight: 800;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+            background: #fee2e2;
+            color: #dc2626;
+        }
+
+        .district-name { font-family: 'Manrope'; font-size: 24px; font-weight: 800; color: var(--slate-900); }
+        .district-sub { font-size: 14px; color: #64748b; margin-bottom: 25px; }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 25px;
+        }
+
+        .stat-card {
+            background: #f8fafc;
+            padding: 15px;
+            border-radius: 20px;
+            border: 1px solid #f1f5f9;
+        }
+        .stat-label { font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 5px; display: block;}
+        .stat-val { font-size: 20px; font-weight: 800; color: var(--slate-900); }
+
+        /* Mobile Action Buttons */
+        .actions {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .btn-mob {
+            width: 100%;
+            height: 60px;
+            border-radius: 18px;
+            border: none;
+            font-weight: 800;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+        .btn-main { background: var(--danger); color: white; box-shadow: 0 8px 20px rgba(239, 68, 68, 0.2); }
+        .btn-sec { background: var(--slate-100); color: var(--slate-900); }
+
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">
+        <i class="fa-solid fa-satellite"></i>
+        <h1>UrbanWatch<span>App</span></h1>
+    </div>
+    <div class="search-trigger">
+        <i class="fa-solid fa-search"></i>
+    </div>
+</header>
+
+<!-- Карта -->
+<div id="map"></div>
+
+<!-- Mobile Push Notif -->
+<div class="alert-bubble" id="alertBox">
+    <i class="fa-solid fa-triangle-exclamation" style="color: var(--danger); font-size: 20px;"></i>
+    <div>
+        <strong>ПДП бұзылуы тіркелді!</strong><br>
+        Үлкен Талдықөл: Жасыл аймақ тарылуда.
+    </div>
+</div>
+
+<!-- Қалқымалы батырмалар -->
+<div class="fab-container">
+    <button class="fab" onclick="myLoc()"><i class="fa-solid fa-location-arrow"></i></button>
+    <button class="fab" onclick="toggleMap()"><i class="fa-solid fa-layer-group"></i></button>
+</div>
+
+<!-- Bottom Sheet (Инфо-панель) -->
+<div class="bottom-sheet" id="mainSheet">
+    <div class="sheet-handle" id="handle"></div>
+    
+    <div class="district-status">
+        <i class="fa-solid fa-circle-radiation"></i> Критикалық деңгей
+    </div>
+    
+    <h2 class="district-name">Үлкен Талдықөл</h2>
+    <p class="district-sub">Астана, Нұра ауданы (500м маңында)</p>
+
+    <div class="stats-grid">
+        <div class="stat-card">
+            <span class="stat-label">Тығыздық (Kzastr)</span>
+            <span class="stat-val" style="color: var(--danger);">4.80 / 2.5</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-label">Әлеуметтік баланс</span>
+            <span class="stat-val">-65%</span>
+        </div>
+    </div>
+
+    <div class="actions">
+        <button class="btn-mob btn-main" onclick="protest()">
+            <i class="fa-solid fa-signature"></i> Қарсылыққа қол қою
+        </button>
+        <button class="btn-mob btn-sec" onclick="details()">
+            <i class="fa-solid fa-database"></i> АИС ГГК деректері
+        </button>
+    </div>
+</div>
+
+<script>
+    // Картаны баптау
+    const map = L.map('map', { 
+        center: [51.112, 71.395], 
+        zoom: 14, 
+        zoomControl: false 
+    });
+
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png').addTo(map);
+
+    // Қызыл аймақ (Warning Zone)
+    const zone = L.circle([51.112, 71.395], {
+        radius: 600,
+        color: '#ef4444',
+        fillColor: '#ef4444',
+        fillOpacity: 0.2
+    }).addTo(map);
+
+    // Bottom Sheet-ті сырғыту логикасы
+    let isOpen = true;
+    const sheet = document.getElementById('mainSheet');
+    const handle = document.getElementById('handle');
+
+    handle.addEventListener('click', () => {
+        if(isOpen) {
+            sheet.style.transform = 'translateY(320px)';
+        } else {
+            sheet.style.transform = 'translateY(0)';
+        }
+        isOpen = !isOpen;
+    });
+
+    // Функциялар
+    function myLoc() {
+        alert("Геолокация қосылуда...");
+        map.flyTo([51.112, 71.395], 16);
+    }
+
+    function protest() {
+        const sign = confirm("Сіз Үлкен Талдықөлдегі нүктелі құрылысқа қарсы онлайн-петицияға қол қоюды растайсыз ба?");
+        if(sign) alert("Рахмет! Сіздің дауысыңыз АИС ГГК жүйесіне жіберілді.");
+    }
+
+    function details() {
+        alert("АИС ГГК Мәліметі:\nЖер телімі: 21:320:001:455\nРұқсат: БЕРІЛМЕГЕН");
+    }
+
+    function toggleMap() {
+        alert("Инженерлік желілер қабаты қосылды.");
+    }
+
+    // Хабарламаны 4 секундтан кейін жоғарыдан жою
+    setTimeout(() => {
+        document.getElementById('alertBox').style.opacity = '0';
+        document.getElementById('alertBox').style.transition = '1s';
+    }, 4000);
+</script>
+
+</body>
+</html>
